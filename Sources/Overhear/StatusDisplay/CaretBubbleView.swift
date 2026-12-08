@@ -142,8 +142,8 @@ struct CaretBubbleView: View {
 
     private var words: String {
         switch content {
-        case .stop, .listening: return ""
-        case .transcribing: return "Transcribing…"
+        // Said by the button: still, pulsing, or drawing its ring in.
+        case .stop, .listening, .transcribing: return ""
         // Said by the button shaking red, as the menu bar's dot says it.
         case .cancelled: return ""
         case .failed: return "Couldn't transcribe that"
@@ -194,7 +194,8 @@ enum BubbleContent: Equatable {
     case stop
     /// Speech has started and there is no text to show for it yet.
     case listening
-    /// The batch is being transcribed and there was no preview of it.
+    /// The batch is being transcribed and there was no preview of it: the
+    /// button alone, drawing its ring in.
     case transcribing
     /// What the batch being recorded says so far.
     case text(String)

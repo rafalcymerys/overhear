@@ -117,8 +117,9 @@ final class CaretBubbleOverlayTests: OverhearTestCase {
         XCTAssertEqual(wrapped.maxY, listening.maxY, accuracy: 0.5, "wrapping grows it downwards")
     }
 
-    /// With the preview off, transcribing says so rather than showing text.
-    func testSaysTranscribingWithoutAPreview() {
+    /// With the preview off, transcribing is the button alone: its ring
+    /// says it, with no words beside it.
+    func testTranscribesWithoutWords() throws {
         let appState = AppState()
         let bubble = makeBubble(appState, caretLocation: { .unknown }, focus: FakeFocus(), showOverlay: true)
 
@@ -126,6 +127,9 @@ final class CaretBubbleOverlayTests: OverhearTestCase {
         appState.status = .transcribing
 
         XCTAssertEqual(bubble.content, .transcribing)
+        let frame = try XCTUnwrap(bubble.panel?.frame)
+        appState.status = .ready
+        XCTAssertEqual(bubble.panel?.frame.size, frame.size, "as small as the stop button alone")
     }
 
     func testShowsCancelAndFailureWhileDictating() {

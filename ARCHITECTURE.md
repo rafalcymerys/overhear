@@ -79,7 +79,7 @@ The engine and UI share a unified state model:
 | **Idle** | `idle` | Mic icon | Hidden | Ready to be activated via menu |
 | **Ready** | `ready` | Static bars, orange | Stop button | Dictation active, waiting for speech |
 | **Listening** | `speechStart` | Animated bars, orange | The orange mark alone, then the preview beside it | Actively hearing speech |
-| **Transcribing** | `transcribing` | Spinner, dark orange | The preview, or "Transcribing…" without one | Processing with Whisper |
+| **Transcribing** | `transcribing` | Spinner, dark orange | The preview, or the button alone drawing its ring in | Processing with Whisper |
 | **Cancelled** | `wakeWordCancel` | Shaking bars, red (1s) | Stop button red and shaking, no label (1s) | Cancel word discarded current batch |
 | **Error** | `error` | Error icon | Hidden | Something failed |
 

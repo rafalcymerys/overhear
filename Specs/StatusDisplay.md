@@ -276,7 +276,8 @@ Assert: after the pause, while the sentence is transcribed, the button's ring
 draws inward instead, as the menu bar's does.
 Assert: between sentences the button is grey with a black square, and still.
 Assert: with **Preview text while speaking** off, it stays on the pulsing
-button alone while speaking and says "Transcribing…" after the pause.
+button alone while speaking, and after the pause the button draws its ring
+inward with no words beside it.
 Assert: once the text is inserted, it returns to the stop button.
 Assert: the cancel word turns the stop button red, square still white, and
 shakes it side to side for about a second — no "Cancelled" label — in a bubble
@@ -357,7 +358,7 @@ Assert: it does not take focus from the application.
 1. Turn **Show overlay window while listening** off.
 2. Start dictation and speak.
 
-Assert: no stop button, mark or "Transcribing…" appears.
+Assert: no stop button or mark appears.
 Assert: the preview still appears while speaking, as long as **Preview text
 while speaking** is on.
 Assert: the menu bar icon still reflects each state.
