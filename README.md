@@ -169,6 +169,7 @@ Settings is split into three panes.
 **General**
 
 - **Show overlay window while listening**: toggle the bubble by the caret: a stop button for as long as dictation is on, which mid-sentence discards that sentence like the cancel word, which turns orange and pulses once you speak
+- **Overlay position**: where the bubble goes: following the cursor (the default), centred at the top of the screen below the menu bar, or centred at the bottom above the Dock
 - **Listening Mode**, a group of three:
   - **Always-on listening** or **Hold to talk**: how listening starts and stops. Always-on listening is a toggle — press once to start, again to stop — and is what a fresh install uses. Hold to talk listens for as long as you hold the key: letting go transcribes what you said and ends the session, so a bare modifier such as Right Option, which types nothing while it is down, makes a good combination for it. In hold to talk the key is the only way in and out, so the menu says **Hold ⌃⌥D to talk** in place of **Start Listening**.
   - **Listening hotkey**: the combination itself, which works from whichever app you're typing in. Nothing is set until you record one — click the row and press the combination, or hold a single modifier such as Right Option and let it go. The menu bar item shows whatever is recorded.

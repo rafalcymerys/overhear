@@ -3,40 +3,6 @@ import QuartzCore
 import Combine
 import SwiftUI
 
-/// What the bubble beside the caret has to say.
-enum BubbleContent: Equatable {
-    /// Dictating, nothing heard yet: the one thing worth offering is a way out.
-    case stop
-    /// Speech has started and there is no text to show for it yet.
-    case listening
-    /// The batch is being transcribed and there was no preview of it.
-    case transcribing
-    /// What the batch being recorded says so far.
-    case text(String)
-    /// The cancel word was said, for the second it is shown.
-    case cancelled
-    /// A batch could not be transcribed, for the second it is shown.
-    case failed
-
-    /// What the bubble shows for this state of dictation, or nil for nothing.
-    ///
-    /// The preview is shown whatever the overlay setting says — it has its own
-    /// setting, which decides whether there is any text at all. Everything
-    /// else is the overlay, and needs it on.
-    init?(status: EngineStatus, preview: String?, showCancelled: Bool, showFailedBatch: Bool, showOverlay: Bool) {
-        if showOverlay, showFailedBatch, status.isActive { self = .failed; return }
-        if showOverlay, showCancelled, status.isActive { self = .cancelled; return }
-        if let preview { self = .text(preview); return }
-        guard showOverlay else { return nil }
-        switch status {
-        case .ready: self = .stop
-        case .listening: self = .listening
-        case .transcribing: self = .transcribing
-        default: return nil
-        }
-    }
-}
-
 /// A small bubble beside the caret: a stop button while dictation waits,
 /// the orange mark alone once speech starts, and then the batch being recorded as it is
 /// heard. `Specs/StatusDisplay.md`, `Specs/LivePreview.md`.
@@ -101,8 +67,9 @@ final class CaretBubbleController {
 
     /// - Parameters:
     ///   - onStop: what the stop button does.
-    ///   - settings: read for `showOverlay`, and observed for changes to it.
-    ///     Tests pass their own so they never write the user's.
+    ///   - settings: read for `showOverlay` and `overlayPosition`, and observed
+    ///     for changes to them. Tests pass their own so they never write the
+    ///     user's.
     ///   - caretLocation: where the caret is, in AppKit coordinates. A closure
     ///     so tests can place a caret without an application to read it out
     ///     of.
@@ -148,7 +115,21 @@ final class CaretBubbleController {
             self?.show(content)
         }
         .store(in: &cancellables)
+
+        // Applies to the bubble on screen, not only the next one.
+        settings.$overlayPosition
+            .sink { [weak self] position in
+                guard let self else { return }
+                self.position = position
+                if self.content != nil { self.present() }
+            }
+            .store(in: &cancellables)
     }
+
+    /// Where the bubble goes: by the caret, or fixed at the top or bottom of
+    /// the screen. Fixed, the caret is still read — a password field gets no
+    /// bubble wherever it would have gone — but not followed.
+    private var position: OverlayPosition = .caret
 
     private func show(_ content: BubbleContent?) {
         self.content = content
@@ -182,7 +163,8 @@ final class CaretBubbleController {
     /// to right, rather than sending it to the top of the screen and back with
     /// every keystroke.
     private func caretMoved() {
-        guard content != nil, location != .secure, failedReads < Self.readsPerField else { return }
+        guard position == .caret, content != nil, location != .secure,
+              failedReads < Self.readsPerField else { return }
         let found = caretLocation()
         switch found {
         case .at, .secure, .outOfView:
@@ -201,7 +183,9 @@ final class CaretBubbleController {
     }
 
     private func present() {
-        if location == .secure || location == .outOfView {
+        // A caret scrolled out of view matters only to a bubble that would
+        // have gone beside it.
+        if location == .secure || (location == .outOfView && position == .caret) {
             stopFollowingMouse()
             panel?.orderOut(nil)
             return
@@ -213,10 +197,13 @@ final class CaretBubbleController {
         if let content {
             hosting?.rootView = CaretBubbleView(content: content, showsStop: showsStop, onStop: onStop)
         }
-        if case .at(let caret) = location {
+        switch (position, location) {
+        case (.caret, .at(let caret)?):
             place(panel, at: caret)
-        } else {
+        case (.caret, _), (.top, _):
             placeAtTopOfScreen(panel)
+        case (.bottom, _):
+            placeAtBottomOfScreen(panel)
         }
         panel.orderFrontRegardless()
         if showsStop { followMouse() } else { stopFollowingMouse() }
@@ -268,6 +255,7 @@ final class CaretBubbleController {
     private static let maxWidth: CGFloat = 800
     private static let gap: CGFloat = 6
     private static let menuBarGap: CGFloat = 8
+    private static let dockGap: CGFloat = 8
 
     /// The size the content wants, no wider than `maxWidth` nor than the
     /// screen it is going on.
@@ -293,28 +281,40 @@ final class CaretBubbleController {
         }
         origin.x = min(max(origin.x, visible.minX + 4), visible.maxX - size.width - 4)
 
-        move(panel, to: NSRect(origin: origin, size: size))
+        move(panel, to: NSRect(origin: origin, size: size), anchor: .topLeft)
     }
 
     /// Centred at the top of the screen the user is working on, just below
-    /// the menu bar: somewhere fixed to glance at when there is no caret to
-    /// put the bubble beside.
+    /// the menu bar: where it was asked to go, or somewhere fixed to glance at
+    /// when there is no caret to put the bubble beside.
     private func placeAtTopOfScreen(_ panel: NSPanel) {
         guard let screen = screen() else { return }
         let visible = screen.visibleFrame
         guard let size = fittedSize(on: visible) else { return }
         let origin = NSPoint(x: (visible.midX - size.width / 2).rounded(),
                              y: visible.maxY - Self.menuBarGap - size.height)
-        move(panel, to: NSRect(origin: origin, size: size))
+        move(panel, to: NSRect(origin: origin, size: size), anchor: .top)
+    }
+
+    /// Centred at the bottom of the screen the user is working on, just above
+    /// the Dock — or above the bottom edge, with the Dock hidden or beside.
+    /// A wrapping preview grows upwards from there.
+    private func placeAtBottomOfScreen(_ panel: NSPanel) {
+        guard let screen = screen() else { return }
+        let visible = screen.visibleFrame
+        guard let size = fittedSize(on: visible) else { return }
+        let origin = NSPoint(x: (visible.midX - size.width / 2).rounded(),
+                             y: visible.minY + Self.dockGap)
+        move(panel, to: NSRect(origin: origin, size: size), anchor: .bottom)
     }
 
     /// Glides there when the bubble is already up — following a caret, a
     /// scroll or a change of focus — and appears there when it is not, rather
     /// than flying in from wherever it was last put away. Only the position
-    /// glides: a change of size is made at once, from the top-left corner, so
-    /// the words never sit in a box still stretching to fit them. Reduce
-    /// Motion gets no glide at all.
-    private func move(_ panel: NSPanel, to frame: NSRect) {
+    /// glides: a change of size is made at once, about the anchor, so the
+    /// words never sit in a box still stretching to fit them. Reduce Motion
+    /// gets no glide at all.
+    private func move(_ panel: NSPanel, to frame: NSRect, anchor: BubbleAnchor) {
         guard animates, panel.isVisible,
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             panel.setFrame(frame, display: true)
@@ -322,8 +322,7 @@ final class CaretBubbleController {
         }
         var current = panel.frame
         if current.size != frame.size {
-            current = NSRect(x: current.minX, y: current.maxY - frame.height,
-                             width: frame.width, height: frame.height)
+            current = anchor.rect(of: frame.size, at: anchor.point(of: current))
             // Through the animator, over no time at all, so a glide still
             // under way is replaced rather than left to finish at the old size.
             NSAnimationContext.runAnimationGroup { context in
@@ -332,7 +331,13 @@ final class CaretBubbleController {
             }
             panel.setFrame(current, display: true)
         }
-        guard abs(current.minX - frame.minX) > 0.5 || abs(current.maxY - frame.maxY) > 0.5 else { return }
+        let from = anchor.point(of: current)
+        let to = anchor.point(of: frame)
+        guard abs(from.x - to.x) > 0.5 || abs(from.y - to.y) > 0.5 else {
+            // Where it was meant to be, to the half point the centring rounds.
+            panel.setFrame(frame, display: true)
+            return
+        }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Self.moveDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)

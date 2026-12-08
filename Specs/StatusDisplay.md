@@ -294,6 +294,22 @@ Assert: it moves under the caret when focus moves into a field that reports
 one, and back to the top when focus leaves it.
 Assert: in a password field it does not appear at all.
 
+## Overlay at a fixed position
+
+1. Set **Settings… → General → Overlay position** to **Top of the screen**.
+2. Start dictation with TextEdit focused, and speak a long sentence.
+
+Assert: the bubble appears centred just below the menu bar, wherever the caret
+is, and stays there as the caret moves and the text scrolls.
+Assert: a preview that wraps grows downwards from the top edge.
+
+3. Set **Overlay position** to **Bottom of the screen** while dictating.
+
+Assert: the bubble moves at once to the centre of the screen just above the
+Dock — or above the bottom edge, with the Dock hidden or at the side.
+Assert: a preview that wraps grows upwards, its bottom edge staying put.
+Assert: in a password field it does not appear at either position.
+
 ## Overlay stop button
 
 1. Start dictation so the stop button is showing, and say nothing.

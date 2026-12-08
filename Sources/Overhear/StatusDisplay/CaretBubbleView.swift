@@ -187,3 +187,37 @@ private struct ShakingStop: View {
         .onAppear { shaking = true }
     }
 }
+
+/// What the bubble beside the caret has to say.
+enum BubbleContent: Equatable {
+    /// Dictating, nothing heard yet: the one thing worth offering is a way out.
+    case stop
+    /// Speech has started and there is no text to show for it yet.
+    case listening
+    /// The batch is being transcribed and there was no preview of it.
+    case transcribing
+    /// What the batch being recorded says so far.
+    case text(String)
+    /// The cancel word was said, for the second it is shown.
+    case cancelled
+    /// A batch could not be transcribed, for the second it is shown.
+    case failed
+
+    /// What the bubble shows for this state of dictation, or nil for nothing.
+    ///
+    /// The preview is shown whatever the overlay setting says — it has its own
+    /// setting, which decides whether there is any text at all. Everything
+    /// else is the overlay, and needs it on.
+    init?(status: EngineStatus, preview: String?, showCancelled: Bool, showFailedBatch: Bool, showOverlay: Bool) {
+        if showOverlay, showFailedBatch, status.isActive { self = .failed; return }
+        if showOverlay, showCancelled, status.isActive { self = .cancelled; return }
+        if let preview { self = .text(preview); return }
+        guard showOverlay else { return nil }
+        switch status {
+        case .ready: self = .stop
+        case .listening: self = .listening
+        case .transcribing: self = .transcribing
+        default: return nil
+        }
+    }
+}

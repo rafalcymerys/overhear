@@ -20,6 +20,15 @@ final class SettingsTests: OverhearTestCase {
         XCTAssertEqual(settings.listeningMode, .alwaysOn, "a fresh install listens in the background")
     }
 
+    func testOverlayPositionFollowsTheCaretAndRoundTrips() {
+        let defaults = makeDefaults()
+        let settings = AppSettings(defaults: defaults, availableHotWords: HotWord.builtIn)
+        XCTAssertEqual(settings.overlayPosition, .caret)
+
+        settings.overlayPosition = .bottom
+        XCTAssertEqual(AppSettings(defaults: defaults, availableHotWords: HotWord.builtIn).overlayPosition, .bottom)
+    }
+
     func testTranslateUnsupportedRoundTripsWhenTurnedOn() {
         let defaults = makeDefaults()
         AppSettings(defaults: defaults, availableHotWords: HotWord.builtIn).translateUnsupported = true

@@ -22,6 +22,7 @@ final class AppSettings: ObservableObject {
     private let spaceInsertedTextKey = "addSpacesAroundInsertedText"
     private let matchSentenceCaseKey = "matchSentenceCase"
     private let livePreviewKey = "showLivePreview"
+    private let overlayPositionKey = "overlayPosition"
 
     private let defaults: UserDefaults
 
@@ -146,6 +147,15 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    /// Where the caret bubble goes: by the caret, which a fresh install
+    /// gets, or fixed at the top or the bottom of the screen. Applies live,
+    /// to the bubble on screen as well as the next one.
+    @Published var overlayPosition: OverlayPosition {
+        didSet {
+            defaults.set(overlayPosition.rawValue, forKey: overlayPositionKey)
+        }
+    }
+
     /// Whether speech in a language the user did not select is translated to
     /// English. A selected language is never translated, whatever this says.
     ///
@@ -226,6 +236,8 @@ final class AppSettings: ObservableObject {
             matchSentenceCase = true
         }
         showLivePreview = defaults.object(forKey: livePreviewKey) as? Bool ?? true
+        overlayPosition = defaults.string(forKey: overlayPositionKey)
+            .flatMap(OverlayPosition.init(rawValue:)) ?? .caret
         translateUnsupported = defaults.bool(forKey: translateUnsupportedKey)
         listeningHotkey = defaults.dictionary(forKey: listeningHotkeyKey)
             .flatMap(ListeningHotkey.init(stored:))

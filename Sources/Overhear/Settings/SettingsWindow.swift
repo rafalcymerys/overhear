@@ -37,7 +37,9 @@ enum SettingsTab: String, CaseIterable {
     var maximumHeight: CGFloat {
         switch self {
         case .hotWords: return 600
-        case .general, .transcription: return 700
+        // General holds the overlay's position on top of everything else.
+        case .general: return 780
+        case .transcription: return 700
         }
     }
 

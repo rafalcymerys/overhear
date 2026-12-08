@@ -201,6 +201,7 @@ behaviour — a spec has one obvious place to land.
 | `LiveMark.swift` | The animated mark the icon and the caret bubble share |
 | `CaretBubble.swift` | The bubble beside the caret — what it shows, where it goes, when it takes a click |
 | `CaretBubbleView.swift` | What the bubble draws: the stop button that carries the mark, and the words |
+| `OverlayPosition.swift` | Where the bubble goes: by the caret, or fixed at the top or bottom of the screen |
 
 ### Top level
 

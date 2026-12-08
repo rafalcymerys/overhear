@@ -11,7 +11,19 @@ struct GeneralSettingsView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle("Preview text while speaking", isOn: $settings.showLivePreview)
-                    Text("Show what's been heard so far in a small bubble under the cursor, before it's pasted. Apps that don't report where their cursor is don't get one.")
+                    Text("Show what's been heard so far in the overlay, before it's pasted.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker("Overlay position", selection: $settings.overlayPosition) {
+                        ForEach(OverlayPosition.allCases) { position in
+                            Text(position.title).tag(position)
+                        }
+                    }
+                    Text("Following the cursor puts the overlay just below it, or at the top of the screen in apps that don't report where it is. Password fields never show one.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

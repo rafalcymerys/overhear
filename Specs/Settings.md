@@ -40,14 +40,17 @@ Assert: the search field at the top of the pull-down stays reachable.
 
 1. Open **Settings… → General**.
 
-Assert: the pane offers **Show overlay window while listening** and **Preview
-text while speaking**, a **Listening Mode** group, and **Strip transcription annotations**, **Ensure
+Assert: the pane offers **Show overlay window while listening**, **Preview
+text while speaking** and **Overlay position**, a **Listening Mode** group, and **Strip transcription annotations**, **Ensure
 spaces around inserted text** and **Match the case of the current sentence**
 under a **Transcription** heading, in that order.
 Assert: **Show overlay window while listening** and **Preview text while
 speaking** sit together above the **Listening Mode** heading, and the preview
 carries the explanation `Specs/LivePreview.md` gives it, inside the same group
 box as its checkbox.
+Assert: **Overlay position** sits below them, offering **Follow the cursor**
+(chosen on a fresh install), **Top of the screen** and **Bottom of the
+screen**, with its explanation under it.
 Assert: the **Listening Mode** group holds three things, in this order: the
 choice between **Always-on listening** and **Hold to talk**, the **Listening
 hotkey** row, and **Start listening on launch**.
