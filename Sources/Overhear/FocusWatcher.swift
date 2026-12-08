@@ -4,7 +4,8 @@ import ApplicationServices
 /// Tells whoever is listening when keyboard focus moves — to another
 /// application, to another window, or to another element inside the same one —
 /// and, separately, when the caret moves inside the element that has it,
-/// whether the caret moved through the text or the text was scrolled under it.
+/// whether the caret moved through the text, the text was scrolled under it,
+/// or the window holding it was moved.
 ///
 /// Only while started. The caret bubble starts it when it goes up and stops it
 /// when it comes down, so nothing here is watching anyone's applications
@@ -50,17 +51,22 @@ final class FocusWatcher: FocusWatching {
 
     /// Posted by the element whose selection changed, the caret moving being a
     /// selection of nothing changing place. Registered on the application, it
-    /// arrives from whichever of its elements has focus.
+    /// arrives from whichever of its elements has focus. A window moved or
+    /// resized carries its caret with it, so those count as the caret moving
+    /// too.
     private static let caretNotifications = [
         kAXSelectedTextChangedNotification,
+        kAXWindowMovedNotification,
+        kAXWindowResizedNotification,
     ]
 
     private static var notifications: [String] { focusNotifications + caretNotifications }
 
     /// No application says it scrolled, so the scroll wheel itself is
-    /// watched: a scroll anywhere may have carried the caret with it. Read at
-    /// most this often while it goes on, so the bubble rides along with the
-    /// text rather than catching up once it stops…
+    /// watched: a scroll anywhere may have carried the caret with it. So is a
+    /// drag, since most applications announce a window moved only once it is
+    /// let go. Read at most this often while either goes on, so the bubble
+    /// rides along with the text rather than catching up once it stops…
     private static let scrollInterval: TimeInterval = 0.03
 
     /// …and once more this long after the last of it, when a trackpad's
@@ -85,7 +91,7 @@ final class FocusWatcher: FocusWatching {
         // Events bound for other applications, which is every scroll that
         // matters: the bubble takes none. Needs the Accessibility grant
         // Overhear already holds.
-        scrollMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] _ in
+        scrollMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel, .leftMouseDragged]) { [weak self] _ in
             MainActor.assumeIsolated { self?.announceScroll() }
         }
     }
@@ -118,7 +124,11 @@ final class FocusWatcher: FocusWatching {
         let callback: AXObserverCallback = { _, _, notification, refcon in
             guard let refcon else { return }
             let watcher = Unmanaged<FocusWatcher>.fromOpaque(refcon).takeUnretainedValue()
-            let caretMoved = (notification as String) == kAXSelectedTextChangedNotification
+            // Spelled out rather than read from `focusNotifications`: this is a
+            // C function, and the list is isolated to the main actor.
+            let name = notification as String
+            let caretMoved = name != kAXFocusedUIElementChangedNotification
+                && name != kAXFocusedWindowChangedNotification
             // Delivered on the main run loop, which is where the source is
             // added below.
             MainActor.assumeIsolated {
@@ -174,8 +184,8 @@ final class FocusWatcher: FocusWatching {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.caretDelay, execute: work)
     }
 
-    /// Throttled rather than coalesced like a keystroke: a scroll is followed
-    /// while it happens, then read once more after it settles.
+    /// Throttled rather than coalesced like a keystroke: a scroll or a drag is
+    /// followed while it happens, then read once more after it settles.
     private func announceScroll() {
         if scrollRead == nil {
             let work = DispatchWorkItem { [weak self] in

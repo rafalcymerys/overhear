@@ -66,6 +66,8 @@ moment.
 Assert: scrolling the text with a mouse wheel or trackpad carries the bubble
 along with the caret while the scroll goes on, and leaves it under the caret
 once the scroll stops.
+Assert: dragging the window by its title bar carries the bubble along with
+it, and resizing the window keeps the bubble under the caret.
 Assert: scrolling the caret out of view takes the bubble down; scrolling it
 back brings the bubble back under it.
 Assert: every move of a bubble already on screen — following the caret, a
