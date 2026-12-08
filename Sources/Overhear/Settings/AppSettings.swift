@@ -21,6 +21,7 @@ final class AppSettings: ObservableObject {
     private let translateUnsupportedKey = "translateUnsupportedLanguages"
     private let spaceInsertedTextKey = "addSpacesAroundInsertedText"
     private let matchSentenceCaseKey = "matchSentenceCase"
+    private let livePreviewKey = "showLivePreview"
 
     private let defaults: UserDefaults
 
@@ -132,6 +133,19 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    /// Whether what is being said is shown at the caret while it is said,
+    /// before the pause that inserts it.
+    ///
+    /// Applies live and reloads nothing, like `translateUnsupported`: it is
+    /// pushed into the running engine. On by default — the preview is drawn
+    /// beside the field and never typed into it, so nothing about the document
+    /// changes for someone who never looks at it.
+    @Published var showLivePreview: Bool {
+        didSet {
+            defaults.set(showLivePreview, forKey: livePreviewKey)
+        }
+    }
+
     /// Whether speech in a language the user did not select is translated to
     /// English. A selected language is never translated, whatever this says.
     ///
@@ -211,6 +225,7 @@ final class AppSettings: ObservableObject {
         } else {
             matchSentenceCase = true
         }
+        showLivePreview = defaults.object(forKey: livePreviewKey) as? Bool ?? true
         translateUnsupported = defaults.bool(forKey: translateUnsupportedKey)
         listeningHotkey = defaults.dictionary(forKey: listeningHotkeyKey)
             .flatMap(ListeningHotkey.init(stored:))

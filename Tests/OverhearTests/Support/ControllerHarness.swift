@@ -38,6 +38,10 @@ extension OverhearTestCase {
         let injector = SpyInjector()
         let audio = ScriptedAudioSource()
         let settings = AppSettings(defaults: makeDefaults(), availableHotWords: HotWord.builtIn)
+        // Off unless a test is about it: a preview pass is a transcription, and
+        // the stubs answer transcriptions in order, so previews would shift
+        // which text each batch gets.
+        settings.showLivePreview = false
         configure(settings)
 
         let controller = EngineController(

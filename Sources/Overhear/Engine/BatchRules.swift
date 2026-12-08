@@ -42,6 +42,22 @@ enum BatchRules {
     /// batch beyond this is longer than the model wants in one go.
     static let maxDuration = 30.0
 
+    /// How much new audio a batch gathers before it is transcribed again for
+    /// the live preview. Often enough that the preview keeps up with someone
+    /// talking, rarely enough that the model is not running flat out the whole
+    /// time they do — and a pass still running when the next is due is not
+    /// queued behind, it is skipped.
+    static let previewInterval = 0.5
+
+    /// How much speech a batch needs before the first preview of it. Shorter
+    /// than this and a model has a syllable to go on, which it fills with a
+    /// guess.
+    static let previewMinimumDuration = 0.8
+
+    static var previewIntervalChunks: Int { Int((previewInterval / chunkDuration).rounded()) }
+
+    static var previewMinimumChunks: Int { Int((previewMinimumDuration / chunkDuration).rounded()) }
+
     static var silenceChunksNeeded: Int { Int(silenceDuration / chunkDuration) }
 
     static var maxChunks: Int { Int(maxDuration / chunkDuration) }

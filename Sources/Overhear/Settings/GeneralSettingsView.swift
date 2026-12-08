@@ -8,6 +8,14 @@ struct GeneralSettingsView: View {
         Form {
             Section {
                 Toggle("Show overlay window while listening", isOn: $settings.showOverlay)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Preview text while speaking", isOn: $settings.showLivePreview)
+                    Text("Show what's been heard so far in a small bubble under the cursor, before it's pasted. Apps that don't report where their cursor is don't get one.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Section {

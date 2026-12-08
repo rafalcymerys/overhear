@@ -158,7 +158,7 @@ the app carries its own inference engine.
 - By default the app starts listening on its own once it finishes loading; you can turn that off in Settings
 - Otherwise, click the menu bar icon and select **Start Listening** to begin
 - Speak naturally; text is transcribed in batches and pasted into the active text field
-- Say the cancel word (**"Alexa"** unless you've changed it) to throw away what you just said and keep dictating. The menu bar and overlay briefly show a shaking animation to confirm.
+- Say the cancel word (**"Alexa"** unless you've changed it) to throw away what you just said and keep dictating. The menu bar and the bubble by the caret briefly show a shaking animation to confirm.
 - Click **Stop Listening** to end the session
 - Recent transcriptions appear in the menu; click one to paste it again
 
@@ -168,7 +168,7 @@ Settings is split into three panes.
 
 **General**
 
-- **Show overlay window while listening**: toggle the floating status overlay that appears while dictation is active
+- **Show overlay window while listening**: toggle the bubble by the caret: a stop button for as long as dictation is on, which mid-sentence discards that sentence like the cancel word, which turns orange and pulses once you speak
 - **Listening Mode**, a group of three:
   - **Always-on listening** or **Hold to talk**: how listening starts and stops. Always-on listening is a toggle — press once to start, again to stop — and is what a fresh install uses. Hold to talk listens for as long as you hold the key: letting go transcribes what you said and ends the session, so a bare modifier such as Right Option, which types nothing while it is down, makes a good combination for it. In hold to talk the key is the only way in and out, so the menu says **Hold ⌃⌥D to talk** in place of **Start Listening**.
   - **Listening hotkey**: the combination itself, which works from whichever app you're typing in. Nothing is set until you record one — click the row and press the combination, or hold a single modifier such as Right Option and let it go. The menu bar item shows whatever is recorded.

@@ -34,6 +34,7 @@ final class EngineController {
     private var engine: DictationEngine?
     private var listener: Task<Void, Never>?
     private var translationObservation: AnyCancellable?
+    private var previewObservation: AnyCancellable?
 
     init(appState: AppState,
          injector: TextInjecting = PasteboardTextInjector(),
@@ -93,9 +94,18 @@ final class EngineController {
                 Task { await engine.setTranslatesUnsupported(value) }
             }
 
+        let previews = settings.showLivePreview
+        previewObservation = settings.$showLivePreview
+            .dropFirst()
+            .sink { [weak self] value in
+                if !value { self?.appState.partialTranscription = nil }
+                Task { await engine.setPreviewsPartials(value) }
+            }
+
         listener = Task { [weak self] in
             let events = await engine.events()
             await engine.setTranslatesUnsupported(translates)
+            await engine.setPreviewsPartials(previews)
             await engine.start(languages: languages, cancelWordPath: cancelWordPath)
             for await event in events {
                 guard let self else { return }
@@ -125,6 +135,12 @@ final class EngineController {
         Task { await engine?.deactivate() }
     }
 
+    /// Discard the utterance under way and keep dictating — the cancel word,
+    /// from the bubble's button.
+    func discardUtterance() {
+        Task { await engine?.discardUtterance() }
+    }
+
     /// End the batch being recorded and stop, keeping what was said — what a
     /// hold-to-talk release means, as against `deactivate()`, which discards.
     func finish() {
@@ -138,6 +154,8 @@ final class EngineController {
         listener?.cancel()
         listener = nil
         translationObservation = nil
+        previewObservation = nil
+        appState.partialTranscription = nil
 
         let engine = self.engine
         self.engine = nil
@@ -145,6 +163,17 @@ final class EngineController {
     }
 
     private func handle(_ event: EngineEvent) {
+        // Every event but a newer preview ends the one on screen: the batch it
+        // previewed was inserted, discarded or lost, or a new one has begun.
+        // Transcribing is the exception — the preview stays up until the text
+        // that replaces it has arrived.
+        switch event {
+        case .partialTranscription, .transcribing, .languageDetected, .warning, .speechStart:
+            break
+        default:
+            appState.partialTranscription = nil
+        }
+
         switch event {
         case .status:
             appState.status = .loading
@@ -171,6 +200,13 @@ final class EngineController {
             guard !spoken.isEmpty else { break }
             appState.addTranscription(spoken)
             injector.inject(text: spoken)
+
+        case .partialTranscription(let text):
+            // Filtered as the insertion will be, so the preview does not show
+            // a `(coughing)` the document will never get.
+            let filter = AnnotationFilter(stripsParentheses: settings.stripAnnotations)
+            let spoken = filter.filter(text)
+            appState.partialTranscription = spoken.isEmpty ? nil : spoken
 
         case .wakeWordCancel:
             appState.status = .ready

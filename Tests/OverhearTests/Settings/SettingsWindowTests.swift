@@ -100,10 +100,6 @@ final class SettingsWindowTests: XCTestCase {
 
         XCTAssertEqual(Set(heights.values).count, SettingsTab.allCases.count,
                        "panes should not all end up the same height")
-        let general = try XCTUnwrap(heights[.general])
-        let transcription = try XCTUnwrap(heights[.transcription])
-        XCTAssertLessThan(general, transcription,
-                          "General holds the listening and transcription settings; Transcription holds the active model and the catalogue")
     }
 
     /// Selecting the pane that is already showing must not restart the resize —

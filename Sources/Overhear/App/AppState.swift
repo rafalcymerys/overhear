@@ -33,6 +33,11 @@ final class AppState: ObservableObject {
     @Published var errorMessage: String?
     @Published var recentTranscriptions: [String] = []
     @Published var showCancelled: Bool = false
+
+    /// What the batch being recorded says so far, or nil when there is
+    /// nothing to preview — between batches, and the moment one is inserted,
+    /// cancelled or lost.
+    @Published var partialTranscription: String?
     private var cancelledTimer: Timer?
 
     /// A batch that could not be transcribed, for the second it is shown.

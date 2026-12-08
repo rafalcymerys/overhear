@@ -60,6 +60,7 @@ Every package above except SwiftLintPlugins ships inside the app, so its license
 | `speechStart` | Audio level crossed the silence threshold — user is speaking |
 | `transcribing` | Processing a batch of speech |
 | `transcription` | Result — triggers paste |
+| `partialTranscription` | What the batch still being recorded says so far — drawn in the caret bubble, never pasted |
 | `languageDetected` | Which language was used for this transcription |
 | `wakeWordCancel` | Cancel word said during dictation — current batch discarded, stays in dictation |
 | `warning` | Non-fatal issue (e.g. audio device changed) |
@@ -71,15 +72,15 @@ Every package above except SwiftLintPlugins ships inside the app, so its license
 
 The engine and UI share a unified state model:
 
-| State | Engine event | Menu bar | Overlay | Description |
+| State | Engine event | Menu bar | Caret bubble | Description |
 |---|---|---|---|---|
 | **Stopped** | — | Mic icon | Hidden | App not started |
 | **Loading** | `status` | Mic icon | Hidden | Loading ML models |
 | **Idle** | `idle` | Mic icon | Hidden | Ready to be activated via menu |
-| **Ready** | `ready` | Static bars, orange | "Ready" (dark bg) | Dictation active, waiting for speech |
-| **Listening** | `speechStart` | Animated bars, orange | "Listening..." (material bg) | Actively hearing speech |
-| **Transcribing** | `transcribing` | Spinner, dark orange | "Transcribing..." (material bg) | Processing with Whisper |
-| **Cancelled** | `wakeWordCancel` | Shaking bars, red (1s) | Shaking bars + "Cancelled" (1s) | Cancel word discarded current batch |
+| **Ready** | `ready` | Static bars, orange | Stop button | Dictation active, waiting for speech |
+| **Listening** | `speechStart` | Animated bars, orange | The orange mark alone, then the preview beside it | Actively hearing speech |
+| **Transcribing** | `transcribing` | Spinner, dark orange | The preview, or "Transcribing…" without one | Processing with Whisper |
+| **Cancelled** | `wakeWordCancel` | Shaking bars, red (1s) | Stop button red and shaking, no label (1s) | Cancel word discarded current batch |
 | **Error** | `error` | Error icon | Hidden | Something failed |
 
 After transcription completes, the engine returns to **Ready** if still dictating. The **Cancelled** state is a 1-second visual indicator triggered by the cancel word — it overlays on top of the current state and returns to **Ready** automatically.
@@ -106,6 +107,9 @@ behaviour — a spec has one obvious place to land.
 |---|---|
 | `EngineController.swift` | Owns the engine, maps its events onto `AppState`, injects text |
 | `DictationEngine.swift` | The dictation loop: batching, cancel word, stop rules |
+| `DictationEngine+Capture.swift` | Feeding the loop from the microphone, and what a lost device does to a session |
+| `LivePreview.swift` | When the batch being recorded is previewed, and whether a preview may still be shown |
+| `DictationEngine+Discard.swift` | Discarding the utterance under way from the bubble's button — the cancel word by click |
 | `AudioCapture.swift` | `AVAudioEngine` capture, resampling, device-loss recovery |
 | `ChunkAccumulator.swift` | Re-slices arbitrary buffers into exact 1280-sample chunks |
 | `BatchRules.swift` | The numbers the loop runs on: silence, the batch cap, the queue cap |
@@ -194,9 +198,9 @@ behaviour — a spec has one obvious place to land.
 | File | Role |
 |---|---|
 | `MenuBarIcon.swift` | SwiftUI view embedded in NSStatusItem |
-| `LiveMark.swift` | The animated mark the icon and overlay share |
-| `OverlayWindow.swift` | The floating status window (top-right corner) and where it sits |
-| `OverlayView.swift` | What that window draws |
+| `LiveMark.swift` | The animated mark the icon and the caret bubble share |
+| `CaretBubble.swift` | The bubble beside the caret — what it shows, where it goes, when it takes a click |
+| `CaretBubbleView.swift` | What the bubble draws: the stop button that carries the mark, and the words |
 
 ### Top level
 
@@ -207,6 +211,8 @@ behaviour — a spec has one obvious place to land.
 | `InsertionCasing.swift` | Whether the front of the insertion is cased to suit the sentence it joins |
 | `CaretContext.swift` | What the two insertion rules are given: the text before the caret and the character after it |
 | `FocusedField.swift` | What surrounds the caret in the focused application, read over the Accessibility API |
+| `FocusedField+Caret.swift` | Where that caret is on screen, for the caret bubble, and whether it can be trusted |
+| `FocusWatcher.swift` | Says when keyboard focus moves, inside the frontmost application or to another one, and when the caret moves within the focused field |
 | `ByteCount.swift` | The one place every size in the interface is written by |
 
 ## Audio Capture
@@ -300,6 +306,14 @@ Chromium is the exception that needs asking. Chrome and every Electron app — S
 
 Read on every insertion rather than remembered from the last one, so someone who types a comma or moves the caret between utterances gets the spacing their caret asks for. Overhear already holds the Accessibility grant the synthetic Cmd+V needs, so this asks nothing more of the user.
 
+## Live Preview
+
+While a batch is being recorded, the engine hands the audio so far to the same transcriber about twice a second and emits what comes back as `partialTranscription`. It is the batch transcribed early, not a streaming model: no second engine, no second set of weights, and the text the user is shown comes from the model that will produce the insertion. `Specs/LivePreview.md` is the behaviour.
+
+Three rules keep it from costing the insertion anything. One pass runs at a time, and a pass still running when the next is due means that one is skipped rather than queued — the preview falls behind rather than the model. A pass still running when the batch ends is waited for before the batch is transcribed, so the model is never asked two things at once; what it found is dropped, since a pass reports back only while its batch is still the one being recorded. And a pass that fails is nobody's business: only the transcription that ends a batch counts towards the run of failures that stops the engine.
+
+The preview is drawn by `CaretBubbleController`, which is also the overlay: one borderless panel beside the caret that takes no focus, carrying a stop button at its left for as long as dictation is on — grey while it waits, and while speech is heard or transcribed the mark itself: orange, with the same ring the menu bar's dot sends out or draws in (`LiveMark` with a shorter `ringReach`, to stay inside the bubble) — and the preview once there is one. A window takes clicks everywhere or nowhere, so it takes them only while the pointer is over the button — global and local mouse-moved monitors, installed while the button is up, flip `ignoresMouseEvents` — and everything else it shows stays click-through over the text being written. `BubbleContent` decides what it shows from the status, the preview and the two settings — the preview needs only its own, everything else needs **Show overlay window while listening**. Where the caret is comes from `FocusedField.caretLocation()`, which asks for `kAXBoundsForRangeParameterizedAttribute` over the empty range at the caret, or the character before it. Chromium answers an empty field with a rectangle of no height, so when that fails it asks again in text markers — `AXSelectedTextMarkerRange` and `AXBoundsForTextMarkerRange`, the WebKit way of naming a place in text — where a collapsed selection comes back as the box of its line, whose left edge is the caret. It turns down any answer it cannot trust: an empty rectangle, one outside the field it is meant to be in, and one on no display. A caret a line off its field is the exception, moved onto the field, since some single-line fields count their line from the wrong edge. A password field is reported separately, as `.secure`, and a caret outside the nearest scroll area or web view holding the field — scrolled out of view, though the field still answers for it — as `.outOfView`, which takes the bubble down until it scrolls back. The focused element is asked of the system first and then of the frontmost application, which Chrome answers when it will not answer the system; and an application that will not name a focused element at all is sent `AXEnhancedUserInterface` alongside `AXManualAccessibility`, since Chrome the browser builds its tree only for a client that says it is a screen reader. Web views are where this matters — Chromium answers late, the same way it does for spacing, and some web editors answer wrongly or not at all. Those get the bubble centred at the top of the active screen (`NSScreen.main`, the one with the menu bar in use), just below the menu bar; a password field gets none. The caret is read when the bubble first goes up and again whenever focus moves, with a few retries per field for a Chromium window still building its tree. Focus is followed by `FocusWatcher`, only while the bubble is on screen: an `AXObserver` on the frontmost application for focused-element and focused-window changes, and for selected-text changes, which is how a caret moved by a click, an arrow key or typing is announced (coalesced over 50 ms, and a field that stops answering keeps the bubble where it was rather than sending it to the top of the screen); a global `NSEvent` monitor for the scroll wheel, since no application announces that it scrolled, reading the caret at most every 30 ms while a scroll goes on and once more 120 ms after it stops; and `NSWorkspace` activations for a switch to another application, read a moment later since the newly active one has not settled on an element when the activation arrives. A focus change into a field that will not report its caret moves the bubble to the top of the screen; one into a password field takes it down. A bubble already on screen glides to each new position — the window's own `animator()` over 120 ms, eased out, each move picking up from wherever the last had got to — while its size changes at once, from the top-left corner; one appearing is put straight in place, and Reduce Motion turns the glide off.
+
 ## Settings
 
 All settings live in `AppSettings.shared`, backed by `UserDefaults` and published via Combine.
@@ -307,7 +321,8 @@ All settings live in `AppSettings.shared`, backed by `UserDefaults` and publishe
 | Setting | Key | Default | Effect |
 |---|---|---|---|
 | Start listening on launch | `dictateOnLaunch` | on | Sends `activate` automatically on the first `idle` after launch |
-| Show overlay window while listening | `showOverlay` | on | Whether the floating overlay appears during dictation |
+| Show overlay window while listening | `showOverlay` | on | Whether the caret bubble shows the stop button and the listening mark during dictation |
+| Preview text while speaking | `showLivePreview` | on | Whether the batch being recorded is transcribed as it grows and shown under the caret |
 | Cancel word | `cancelWord` | Alexa | Which wake word model cancels the current batch |
 | Strip transcription annotations | `stripTranscriptionAnnotations` | on | Whether `(coughing)` and the like are dropped instead of pasted |
 | Ensure spaces around inserted text | `addSpacesAroundInsertedText` | on | Whether an insertion is separated from the text it lands next to |
@@ -340,7 +355,7 @@ Recording holds the tap off through `ListeningHotkeyMonitor.isSuspended`. The ta
 
 Always-on listening and hold to talk differ in one thing: how a session ends.
 
-Stopping discards. `deactivate()` voids the batch being recorded and drops the result of one already running, which is the promise **Stop Listening** and the overlay's stop button make — nothing reaches the document after the user asks to stop. A release cannot do that, because it is how the user says they have *finished speaking*. So `DictationEngine.finish()` is a third state alongside activate and deactivate: it ends the batch where the speaker left off, the way the duration cap does, lets it through transcription, and stops dictating once it has arrived. `isFinishing` is what carries that, and it is deliberately not `isDictating = false` — the result is only emitted while dictation is still on, so clearing the flag early would throw away the words the release was meant to keep.
+Stopping discards. `deactivate()` voids the batch being recorded and drops the result of one already running, which is the promise **Stop Listening** and the bubble's stop button make with nothing heard yet. Mid-utterance the button calls `discardUtterance()` instead — the cancel word by click: the batch is voided or its result dropped, `wakeWordCancel` is reported, and dictation carries on — nothing reaches the document after the user asks to stop. A release cannot do that, because it is how the user says they have *finished speaking*. So `DictationEngine.finish()` is a third state alongside activate and deactivate: it ends the batch where the speaker left off, the way the duration cap does, lets it through transcription, and stops dictating once it has arrived. `isFinishing` is what carries that, and it is deliberately not `isDictating = false` — the result is only emitted while dictation is still on, so clearing the flag early would throw away the words the release was meant to keep.
 
 There is no minimum hold. A tap is a session with silence in it, and silence already produces nothing.
 

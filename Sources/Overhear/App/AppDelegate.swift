@@ -8,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let injector: TextInjecting = PasteboardTextInjector()
     private var statusItem: NSStatusItem!
     private var engine: EngineController!
-    private var overlay: OverlayController!
+    private var caretBubble: CaretBubbleController!
     private let wakeWords = WakeWordSetup()
     private let permissions = PermissionsService()
     private var setup: SetupCoordinator!
@@ -60,10 +60,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = menu
 
         engine = EngineController(appState: appState, injector: injector)
-        overlay = OverlayController(appState: appState, onStop: { [weak self] in
-            self?.listening.stopDictating()
-        }, onOpenSettings: { [weak self] in
-            self?.openSettings()
+        caretBubble = CaretBubbleController(appState: appState, onStop: { [weak self] in
+            self?.listening.stopOrDiscard()
         })
 
         settingsObservation = AppSettings.shared.$selectedLanguageCodes

@@ -82,11 +82,22 @@ enum FocusedField {
         return contextFromWholeValue(of: element, start: start, end: end)
     }
 
-    private static func focusedElement() -> AXUIElement? {
+    /// Asked of the system first, then of the frontmost application itself:
+    /// Chrome often will not answer the system-wide question, though its own
+    /// application element knows which of its fields has focus.
+    static func focusedElement() -> AXUIElement? {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, timeout)
+        if let element = focusedElement(of: system) { return element }
 
-        guard let value = copy(kAXFocusedUIElementAttribute, from: system),
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
+        let application = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(application, timeout)
+        return focusedElement(of: application)
+    }
+
+    private static func focusedElement(of container: AXUIElement) -> AXUIElement? {
+        guard let value = copy(kAXFocusedUIElementAttribute, from: container),
               CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
 
         // swiftlint:disable:next force_cast
@@ -99,7 +110,7 @@ enum FocusedField {
     /// and what it hands back is a row of bullets. Spacing off that would be
     /// spacing off a character the user never typed, so the field is left to
     /// take the text as transcribed.
-    private static func isSecure(_ element: AXUIElement) -> Bool {
+    static func isSecure(_ element: AXUIElement) -> Bool {
         guard let role = copy(kAXRoleAttribute, from: element) as? String else { return false }
         // Spelled out: `NSAccessibility.Role` has a case for most roles and
         // none for this one.
@@ -108,7 +119,7 @@ enum FocusedField {
 
     /// Where the insertion will land. A selection is replaced by the paste, so
     /// its two ends are what the text will sit between.
-    private static func selectedRange(of element: AXUIElement) -> CFRange? {
+    static func selectedRange(of element: AXUIElement) -> CFRange? {
         guard let value = copy(kAXSelectedTextRangeAttribute, from: element),
               CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
 
@@ -173,21 +184,31 @@ enum FocusedField {
     /// attribute is set rather than during, so the read that follows can still
     /// come back empty and the utterance that prompted all this goes in
     /// unspaced. The next one lands in a window that answers.
-    private static func turnOnAccessibility() -> Bool {
+    static func turnOnAccessibility() -> Bool {
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
               !asked.contains(pid) else { return false }
         asked.insert(pid)
 
         let application = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(application, timeout)
-        return AXUIElementSetAttributeValue(
+        AXUIElementSetAttributeValue(
             application,
             "AXManualAccessibility" as CFString,
             kCFBooleanTrue
-        ) == .success
+        )
+        // Chrome itself does not take the Electron switch; it builds its tree
+        // for a client that says it is a screen reader. Said only to an
+        // application that will not name a focused element at all, since the
+        // switch changes how some applications animate their windows.
+        if focusedElement(of: application) == nil {
+            AXUIElementSetAttributeValue(application, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        }
+        // Chrome and Teams both report failure for these and build their
+        // trees anyway, so the read that follows is tried whatever they said.
+        return true
     }
 
-    private static func copy(_ attribute: String, from element: AXUIElement) -> CFTypeRef? {
+    static func copy(_ attribute: String, from element: AXUIElement) -> CFTypeRef? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
         return value

@@ -12,6 +12,10 @@ enum EngineEvent: Equatable {
     case speechStart
     case transcribing
     case transcription(String)
+    /// What the batch still being recorded says so far. Provisional: the next
+    /// one replaces it, and the `transcription` that ends the batch replaces
+    /// them all. Nothing here is inserted anywhere.
+    case partialTranscription(String)
     case languageDetected(String)
     case wakeWordCancel
     case warning(String)

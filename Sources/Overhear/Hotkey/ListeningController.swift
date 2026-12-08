@@ -95,9 +95,21 @@ final class ListeningController {
         }
     }
 
+    /// The bubble's button. Mid-utterance it is the cancel word — the
+    /// sentence under way is thrown away and dictation carries on — and with
+    /// nothing heard yet it stops dictation, as **Stop Listening** does.
+    func stopOrDiscard() {
+        switch appState.status {
+        case .listening, .transcribing:
+            engine.discardUtterance()
+        default:
+            stopDictating()
+        }
+    }
+
     /// Stop and discard, from wherever stopping is asked for that is not a
-    /// release: the menu, the overlay's button, and a key that will never come
-    /// back up.
+    /// release: the menu, the bubble's button with nothing heard, and a key
+    /// that will never come back up.
     func stopDictating() {
         isHolding = false
         engine.deactivate()

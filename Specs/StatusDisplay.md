@@ -1,6 +1,6 @@
 # Status Display
 
-The menu bar icon, its menu, and the floating overlay.
+The menu bar icon, its menu, and the overlay — the bubble beside the caret.
 
 The icon is one dot in every state. What changes is its colour and how it
 moves, so the states can be told apart at a glance without any of them reading
@@ -90,8 +90,9 @@ transcription model from disk and opens the setup window.
 
 Assert: the menu bar icon stays in its dictating states throughout — speaking
 sends its ring out, pausing draws one in, and the exclamation never appears.
-Assert: the overlay says the utterance could not be transcribed, in red for
-about a second the way the cancel word is shown, then returns to "Ready".
+Assert: the bubble says the utterance could not be transcribed, in red for
+about a second the way the cancel word is shown, then returns to the stop
+button.
 Assert: nothing is inserted into the document for that utterance.
 Assert: the menu offers **Stop Listening**, as it did before.
 Assert: dictation is still active afterwards, ready for the next utterance.
@@ -105,7 +106,7 @@ the next utterance has transcribed.
 
 Assert: dictation stops of its own accord rather than failing once per
 utterance for as long as the user keeps speaking.
-Assert: the overlay disappears.
+Assert: the bubble disappears.
 Assert: the icon shows the exclamation, and the menu names the failure and
 offers **Try Again** and **Re-download Models** — the same as a model that
 would not load.
@@ -261,58 +262,86 @@ Assert: **Last Transcriptions** is empty.
 ## Overlay appears with dictation
 
 1. Confirm **Show overlay window while listening** is on.
-2. Start dictation.
+2. Start dictation with TextEdit focused, the caret in an empty document.
 
-Assert: the overlay appears in the top-right corner of the main screen.
-Assert: it reads "Ready" on a dark background.
-Assert: speaking changes it to "Listening…" on a frosted background.
-Assert: pausing changes it to "Transcribing…".
-Assert: the cancel word changes it to "Cancelled" with red shaking bars for
-about a second.
+Assert: a small bubble with a stop button appears just below the caret — the
+same bubble the live preview draws in — `Specs/LivePreview.md`.
+Assert: nothing appears in the top-right corner of the screen.
+Assert: speaking turns the stop button itself orange, its square white, and
+sends a ring out from it the way the menu bar's dot does — no separate mark
+and no label; the button stays where it was, and the bubble the same size.
+Assert: once the preview has words, they appear after the button — same
+height, the button where it was — so the bubble widens rather than moves.
+Assert: after the pause, while the sentence is transcribed, the button's ring
+draws inward instead, as the menu bar's does.
+Assert: between sentences the button is grey with a black square, and still.
+Assert: with **Preview text while speaking** off, it stays on the pulsing
+button alone while speaking and says "Transcribing…" after the pause.
+Assert: once the text is inserted, it returns to the stop button.
+Assert: the cancel word turns the stop button red, square still white, and
+shakes it side to side for about a second — no "Cancelled" label — in a bubble
+a little wider than the button so the shake has room; then it is the grey stop
+button again.
 Assert: stopping dictation hides it.
+
+## Overlay with no caret
+
+1. Start dictation with a terminal focused.
+
+Assert: the stop button appears centred at the top of the active screen, just
+below the menu bar.
+Assert: it moves under the caret when focus moves into a field that reports
+one, and back to the top when focus leaves it.
+Assert: in a password field it does not appear at all.
 
 ## Overlay stop button
 
-1. Start dictation so the overlay is visible.
-2. Click the stop button on the overlay.
+1. Start dictation so the stop button is showing, and say nothing.
+2. Click it.
 
 Assert: dictation stops.
-Assert: the overlay disappears.
+Assert: the bubble disappears.
+Assert: the application that had focus keeps it — the click does not bring
+Overhear forward or move the caret.
 Assert: the menu bar menu offers **Start Listening**.
+Assert: its tooltip reads "Stop listening".
 
-## Overlay can be moved
+## Overlay stop button mid-utterance discards the sentence
 
-1. Start dictation so the overlay is visible.
-2. Drag it to another position on screen.
-3. Stop dictation and start it again.
+1. Start dictation with TextEdit focused and say `ParagraphEn`.
+2. While the bubble shows the mark or the preview, click the stop button,
+   which has stayed at the bubble's left the whole time.
+3. Do it again after the pause, while the sentence is being transcribed.
 
-Assert: the overlay can be dragged by its background.
-Assert: it returns to the top-right corner when shown again.
+Assert: each click does what saying the cancel word does — nothing of the
+sentence is inserted, the button turns red and shakes for about a second,
+and dictation stays on, back at the stop button — `Specs/CancelWord.md`.
+Assert: the next thing said is transcribed and inserted as usual.
+Assert: its tooltip reads "Discard this sentence" while there is a sentence
+to discard.
+
+## Overlay takes clicks only for stop
+
+1. Start dictation with TextEdit focused and say `ParagraphEn`.
+2. While the bubble shows the mark or the preview, click on the text it
+   covers, anywhere but the stop button.
+
+Assert: the click reaches TextEdit.
+Assert: a click on the stop button is the button's.
 
 ## Overlay stays above other windows
 
-1. Start dictation so the overlay is visible.
-2. Focus a full-screen application.
+1. Start dictation in a full-screen application.
 
-Assert: the overlay remains visible.
+Assert: the bubble is visible over it.
 Assert: it does not take focus from the application.
-
-## Hiding the overlay from its own menu
-
-1. Start dictation so the overlay is visible.
-2. Click the options control on the overlay.
-3. Choose **Don't Show the Overlay**.
-
-Assert: the overlay disappears.
-Assert: **Show overlay window while listening** is now off in
-**Settings… → General**.
-Assert: the overlay does not reappear on the next dictation session or after
-relaunching.
 
 ## Overlay is suppressed when the setting is off
 
 1. Turn **Show overlay window while listening** off.
 2. Start dictation and speak.
 
-Assert: no overlay appears in any state.
+Assert: no stop button, mark or "Transcribing…" appears.
+Assert: the preview still appears while speaking, as long as **Preview text
+while speaking** is on.
 Assert: the menu bar icon still reflects each state.

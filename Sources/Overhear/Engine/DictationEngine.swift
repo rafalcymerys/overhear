@@ -7,11 +7,11 @@ import OnnxRuntimeBindings
 /// batches — accumulating chunks until a pause, transcribing that batch, then
 /// listening again — and watches every chunk for the cancel word.
 actor DictationEngine {
-    private let capture: any AudioSource
+    let capture: any AudioSource
     private let transcriber: any Transcribing
     private let modelsDirectory: URL
 
-    private var cancelWord: CancelWordListener?
+    var cancelWord: CancelWordListener?
 
     private var continuation: AsyncStream<EngineEvent>.Continuation?
     private var loop: Task<Void, Never>?
@@ -25,10 +25,10 @@ actor DictationEngine {
     /// separate tasks: the recorder spends most of its life waiting on this
     /// queue, and if it were also the thing feeding it, nothing would ever
     /// arrive.
-    private var queue: [[Float]] = []
+    var queue: [[Float]] = []
 
-    private var isDictating = false
-    private var hasAudio = false
+    var isDictating = false
+    var hasAudio = false
 
     /// Set by `finish()`: the batch being recorded should end where it is and
     /// be transcribed, and dictation should stop once it has.
@@ -36,7 +36,7 @@ actor DictationEngine {
     /// Not `isDictating = false`, which is what stopping does — that voids the
     /// batch in progress and drops the result of one already running. This is
     /// the other ending: the one hold to talk's release means.
-    private var isFinishing = false
+    var isFinishing = false
 
     /// Batches that failed since the last one that worked, or since dictation
     /// was last started by hand. Three in a row is the model rather than the
@@ -55,9 +55,13 @@ actor DictationEngine {
     /// again before the recorder next looks — a resumption, or a fast hand on
     /// the menu — is invisible to it, and the batch swallows the gap as though
     /// nothing happened.
-    private var recordingGeneration = 0
+    var recordingGeneration = 0
 
-    private var resume: ResumeIntent
+    /// Set by `discardUtterance()` and taken by the batch it discards, which
+    /// then reports itself cancelled rather than simply ending.
+    var discardRequested = false
+
+    var resume: ResumeIntent
 
     /// Whether speech in an unselected language should be translated to
     /// English. Held rather than taken at `start(...)` like `languages`: it
@@ -66,6 +70,7 @@ actor DictationEngine {
     private var translatesUnsupported = false
     private var languages: [String] = ["en"]
     private var cancelWordPath: String?
+    private var preview = LivePreview()
 
     init(capture: any AudioSource = AudioCapture(),
          transcriber: any Transcribing = WhisperTranscriber(),
@@ -119,6 +124,7 @@ actor DictationEngine {
     func activate() {
         resume.cancel()
         isFinishing = false
+        discardRequested = false
         isDictating = true
         consecutiveFailures = 0
     }
@@ -142,9 +148,14 @@ actor DictationEngine {
         translatesUnsupported = translates
     }
 
+    func setPreviewsPartials(_ previews: Bool) {
+        preview.isEnabled = previews
+    }
+
     func deactivate() {
         resume.cancel()
         isFinishing = false
+        discardRequested = false
         recordingGeneration += 1
         isDictating = false
     }
@@ -159,61 +170,6 @@ actor DictationEngine {
         capture.stop()
         continuation?.finish()
         continuation = nil
-    }
-
-    /// Feed the queue from the microphone, and handle a device going away.
-    private func pumpAudio() async {
-        for await event in capture.events() {
-            if Task.isCancelled { return }
-
-            switch event {
-            case .chunk(let chunk):
-                // The first chunk is proof the input stream is actually
-                // delivering, which is the honest moment to call the engine
-                // ready rather than merely loaded.
-                if !hasAudio {
-                    hasAudio = true
-                    emit(.idle)
-                    resumeIfIntended()
-                }
-                queue.append(chunk)
-                if queue.count > BatchRules.maxQueuedChunks {
-                    queue.removeFirst(queue.count - BatchRules.maxQueuedChunks)
-                }
-
-            case .interrupted(let reason):
-                emit(.warning("Audio device changed: \(reason)"))
-                // Dictation does not survive a lost device — the user starts
-                // again rather than wondering how much of what they said was
-                // heard.
-                let wasDictating = isDictating
-                recordingGeneration += 1
-                isDictating = false
-                isFinishing = false
-                hasAudio = false
-                queue.removeAll()
-                cancelWord?.reset()
-                if wasDictating {
-                    // The utterance is gone either way; the intention to be
-                    // dictating is not. Whoever was talking into the old device
-                    // means to carry on into the new one.
-                    resume.expect()
-                    emit(.idle)
-                }
-            }
-        }
-    }
-
-    /// Start dictating again for someone who never stopped — the device under
-    /// them changed and has now started delivering.
-    ///
-    /// Nothing here reaches back for the audio that was lost. Dictation picks
-    /// up from the first chunk of the new device, so a sentence cut in half by
-    /// the switch stays unsaid rather than arriving stitched to whatever
-    /// followed it.
-    private func resumeIfIntended() {
-        guard resume.claim() else { return }
-        isDictating = true
     }
 
     /// Drop audio on the floor while idle; hand it to the recorder while
@@ -255,7 +211,15 @@ actor DictationEngine {
     private func dictateOneBatch() async {
         emit(.ready)
 
-        guard let audio = await recordBatch() else { return }
+        let serial = preview.beginBatch()
+        let recorded = await recordBatch(previewing: serial)
+        preview.endBatch()
+        let previewing = preview.takePass()
+        await previewing?.value
+        guard let audio = recorded else {
+            if takeDiscard() { emit(.wakeWordCancel) }
+            return
+        }
 
         emit(.transcribing)
         let result: Transcription
@@ -280,6 +244,13 @@ actor DictationEngine {
         }
 
         consecutiveFailures = 0
+
+        // Discarded while Whisper had it: the result is dropped, as a stop
+        // drops it, but dictation goes on.
+        if takeDiscard() {
+            emit(.wakeWordCancel)
+            return
+        }
 
         // A cancel word spoken while Whisper was running lands in the
         // backlog, not in the batch that was transcribed. Checking it here
@@ -306,7 +277,7 @@ actor DictationEngine {
     /// or the duration cap. A batch still being recorded when dictation stops
     /// is dropped: the user asked to stop, so nothing more should reach their
     /// document. The cancel word ends the batch by returning nil.
-    private func recordBatch() async -> [Float]? {
+    private func recordBatch(previewing serial: Int) async -> [Float]? {
         let generation = recordingGeneration
         var chunks: [[Float]] = []
         var silenceChunks = 0
@@ -345,6 +316,8 @@ actor DictationEngine {
                 chunks.removeFirst() // until speech starts, only the pre-roll is kept
             }
 
+            if heardSpeech, preview.isDue(afterChunk: quiet, chunks: chunks.count) { startPreview(chunks, serial: serial) }
+
             if heardSpeech, quiet {
                 silenceChunks += 1
                 if silenceChunks >= BatchRules.silenceChunksNeeded {
@@ -358,6 +331,20 @@ actor DictationEngine {
 
         guard completed, heardSpeech, !chunks.isEmpty else { return nil }
         return chunks.flatMap { $0 }
+    }
+
+    private func startPreview(_ chunks: [[Float]], serial: Int) {
+        let (transcriber, languages, translates) = (transcriber, languages, translatesUnsupported)
+        preview.start(chunks.flatMap { $0 }, serial: serial, transcribe: {
+            try await transcriber.transcribe($0, languages: languages, translatesUnsupported: translates)
+        }, deliver: { [weak self] text, serial in
+            await self?.deliverPreview(text, serial: serial)
+        })
+    }
+
+    private func deliverPreview(_ text: String?, serial: Int) {
+        guard preview.finish(serial), isDictating, let text, !text.isEmpty else { return }
+        emit(.partialTranscription(text))
     }
 
     /// The next chunk of audio, waiting for capture to deliver one.
@@ -394,7 +381,7 @@ actor DictationEngine {
         return false
     }
 
-    private func emit(_ event: EngineEvent) {
+    func emit(_ event: EngineEvent) {
         continuation?.yield(event)
     }
 }

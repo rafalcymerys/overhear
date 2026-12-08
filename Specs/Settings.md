@@ -40,16 +40,18 @@ Assert: the search field at the top of the pull-down stays reachable.
 
 1. Open **Settings… → General**.
 
-Assert: the pane offers **Show overlay window while listening**, a
-**Listening Mode** group, and **Strip transcription annotations**, **Ensure
+Assert: the pane offers **Show overlay window while listening** and **Preview
+text while speaking**, a **Listening Mode** group, and **Strip transcription annotations**, **Ensure
 spaces around inserted text** and **Match the case of the current sentence**
 under a **Transcription** heading, in that order.
-Assert: **Show overlay window while listening** sits on its own above the
-**Listening Mode** heading.
+Assert: **Show overlay window while listening** and **Preview text while
+speaking** sit together above the **Listening Mode** heading, and the preview
+carries the explanation `Specs/LivePreview.md` gives it, inside the same group
+box as its checkbox.
 Assert: the **Listening Mode** group holds three things, in this order: the
 choice between **Always-on listening** and **Hold to talk**, the **Listening
 hotkey** row, and **Start listening on launch**.
-Assert: on a fresh install all five toggles are on.
+Assert: on a fresh install all six toggles are on.
 Assert: the hotkey row shows the combination as symbols, or **Record
 Shortcut** when none is set.
 Assert: **Always-on listening** is what a fresh install has.
@@ -70,14 +72,15 @@ box as its checkbox.
 
 ## Toggles apply immediately
 
-1. Start dictation and confirm the overlay is visible.
+1. Start dictation and confirm the stop button is showing beside the caret.
 2. Open **Settings… → General** and turn **Show overlay window while listening**
    off.
 
-Assert: the overlay disappears at once.
+Assert: the stop button beside the caret disappears at once.
 Assert: dictation stays active.
 Assert: no engine reload happens.
-Assert: turning it back on makes the overlay reappear while dictation is active.
+Assert: turning it back on makes the stop button reappear while dictation is
+active.
 
 ## Start listening on launch
 
@@ -233,11 +236,3 @@ Assert: the window reopens.
 Assert: it is positioned and sized as before.
 Assert: no duplicate window appears.
 
-## Opening settings from the overlay
-
-1. Start dictation so the overlay appears.
-2. Click the options control on the overlay.
-3. Choose **Settings…**.
-
-Assert: the settings window opens.
-Assert: dictation stays active.

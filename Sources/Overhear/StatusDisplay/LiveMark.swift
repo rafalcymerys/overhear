@@ -41,6 +41,10 @@ enum MarkState {
 struct LiveMark: View {
     var state: MarkState
     var size: CGFloat = 7
+    /// How far the ring travels, in multiples of the dot: out to it while
+    /// hearing, in from it while transcribing. A large mark — the bubble's
+    /// stop button — has less room around it than the menu bar's dot.
+    var ringReach: CGFloat = 2.8
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -65,9 +69,9 @@ struct LiveMark: View {
             case .idle, .listening:
                 MarkDot(size: size)
             case .hearing:
-                HearingMark(size: size)
+                HearingMark(size: size, reach: ringReach)
             case .transcribing:
-                TranscribingMark(size: size)
+                TranscribingMark(size: size, reach: ringReach * 2.6 / 2.8)
             case .cancelled:
                 CancelledMark(size: size)
             case .needsAttention:
@@ -105,6 +109,7 @@ private struct MarkFrame {
 /// fade, then rests invisibly before the next one.
 private struct HearingMark: View {
     var size: CGFloat
+    var reach: CGFloat = 2.8
 
     var body: some View {
         KeyframeAnimator(
@@ -119,12 +124,12 @@ private struct HearingMark: View {
                     .scaleEffect(frame.coreScale)
             }
         } keyframes: { _ in
-            // Ring: 1x -> 2.8x on an ease-out cubic over 1.96 s, then a silent
+            // Ring: 1x -> 2.8x (at the default reach) on an ease-out cubic over 1.96 s, then a silent
             // 0.84 s hold. The rest between pings is what keeps it from reading
             // as busy.
             KeyframeTrack(\.ringScale) {
-                CubicKeyframe(2.8, duration: 1.96, startVelocity: 3 * (2.8 - 1.0) / 1.96, endVelocity: 0)
-                LinearKeyframe(2.8, duration: 0.84)
+                CubicKeyframe(reach, duration: 1.96, startVelocity: 3 * (reach - 1.0) / 1.96, endVelocity: 0)
+                LinearKeyframe(reach, duration: 0.84)
             }
             KeyframeTrack(\.ringOpacity) {
                 CubicKeyframe(0, duration: 1.96, startVelocity: 3 * (0 - 0.4) / 1.96, endVelocity: 0)
@@ -144,10 +149,11 @@ private struct HearingMark: View {
 /// two never read as the same state.
 private struct TranscribingMark: View {
     var size: CGFloat
+    var reach: CGFloat = 2.6
 
     var body: some View {
         KeyframeAnimator(
-            initialValue: MarkFrame(coreScale: 1, ringScale: 2.6, ringOpacity: 0),
+            initialValue: MarkFrame(coreScale: 1, ringScale: reach, ringOpacity: 0),
             repeating: true
         ) { frame in
             ZStack {
@@ -158,9 +164,9 @@ private struct TranscribingMark: View {
                     .scaleEffect(frame.coreScale)
             }
         } keyframes: { _ in
-            // Ring: 2.6x -> 1x, accelerating inward so the arrival is the accent.
+            // Ring: 2.6x (at the default reach) -> 1x, accelerating inward so the arrival is the accent.
             KeyframeTrack(\.ringScale) {
-                CubicKeyframe(1.0, duration: 0.8, startVelocity: 0, endVelocity: 2 * (1.0 - 2.6) / 0.8)
+                CubicKeyframe(1.0, duration: 0.8, startVelocity: 0, endVelocity: 2 * (1.0 - reach) / 0.8)
                 LinearKeyframe(1.0, duration: 0.3)
             }
             KeyframeTrack(\.ringOpacity) {

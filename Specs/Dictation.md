@@ -273,11 +273,12 @@ was said.
 2. Hold the key and begin saying `ParagraphEn`.
 3. Still holding, click the stop button on the overlay.
 
-Assert: nothing is inserted into the document — stopping discards, whichever
-mode it happens in.
-Assert: the overlay disappears and the icon returns to idle.
-Assert: releasing the key afterwards does nothing and does not start a new
-session.
+Assert: nothing of the sentence is inserted — mid-utterance the button is the
+cancel word, whichever mode it happens in — `Specs/StatusDisplay.md`.
+Assert: the session goes on while the key is held: what is said after the
+click is inserted on the release, as any hold's words are.
+Assert: **Stop Listening** in the menu still ends the session at once, and the
+release that follows does nothing and does not start a new session.
 
 ## Switching to hold to talk while dictating stops it
 
