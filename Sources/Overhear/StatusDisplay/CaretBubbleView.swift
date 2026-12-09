@@ -95,27 +95,39 @@ struct CaretBubbleView: View {
 
     private var buttonFace: some View {
         ZStack {
-            switch buttonMark {
-            case nil:
-                // A quieter disc than black, to sit in the bubble rather
-                // than stand out of it.
-                Circle()
-                    .fill(Color.gray.opacity(0.8))
-                    .frame(width: Self.buttonSize, height: Self.buttonSize)
-            case .cancelled:
-                // A batch that could not be transcribed: red, still.
-                Circle()
-                    .fill(Color.red)
-                    .frame(width: Self.buttonSize, height: Self.buttonSize)
-            case let mark?:
-                // Orange, sending its ring out while speech is heard and
-                // drawing one in while it is transcribed.
-                LiveMark(state: mark, size: Self.buttonSize, ringReach: Self.ringReach)
-            }
+            disc
+                // A shade brighter under the pointer, so it reads as a
+                // button. The glyph keeps its colour.
+                .brightness(isHovered ? hoverBrightening : 0)
+                .animation(.easeOut(duration: 0.15), value: isHovered)
             MicStopGlyph(isStop: isHovered, size: Self.glyphSize,
                          color: buttonMark == nil ? .black : .white)
         }
         .frame(width: Self.buttonSize, height: Self.buttonSize)
+    }
+
+    /// Less on orange and red than on grey: they are bright already, and a
+    /// white glyph washes out on a paler one.
+    private var hoverBrightening: Double { buttonMark == nil ? 0.12 : 0.06 }
+
+    @ViewBuilder private var disc: some View {
+        switch buttonMark {
+        case nil:
+            // A quieter disc than black, to sit in the bubble rather
+            // than stand out of it.
+            Circle()
+                .fill(Color.gray.opacity(0.8))
+                .frame(width: Self.buttonSize, height: Self.buttonSize)
+        case .cancelled:
+            // A batch that could not be transcribed: red, still.
+            Circle()
+                .fill(Color.red)
+                .frame(width: Self.buttonSize, height: Self.buttonSize)
+        case let mark?:
+            // Orange, sending its ring out while speech is heard and
+            // drawing one in while it is transcribed.
+            LiveMark(state: mark, size: Self.buttonSize, ringReach: Self.ringReach)
+        }
     }
 
     /// The preview on its own, with the overlay off: the mark, then words.

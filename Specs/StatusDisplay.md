@@ -269,7 +269,8 @@ same bubble the live preview draws in — `Specs/LivePreview.md`.
 Assert: nothing appears in the top-right corner of the screen.
 Assert: the button shows a microphone; moving the pointer onto it turns the
 microphone into a stop square — its body shrinking into the square as its
-cradle and stand draw away — and moving the pointer off turns it back.
+cradle and stand draw away — and the disc behind it turns a shade brighter;
+moving the pointer off turns both back.
 Assert: speaking turns the stop button itself orange, its glyph white, and
 sends a ring out from it the way the menu bar's dot does — no separate mark
 and no label; the button stays where it was, and the bubble the same size.
