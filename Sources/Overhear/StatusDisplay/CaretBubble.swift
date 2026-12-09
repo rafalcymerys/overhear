@@ -195,7 +195,7 @@ final class CaretBubbleController {
         // view has to hold the new content by the time it is measured, and a
         // published change reaches it only on the next pass of the run loop.
         if let content {
-            hosting?.rootView = CaretBubbleView(content: content, showsStop: showsStop, onStop: onStop)
+            render(content)
         }
         switch (position, location) {
         case (.caret, .at(let caret)?):
@@ -219,11 +219,20 @@ final class CaretBubbleController {
     /// time.
     private func updateClickThrough() {
         guard let panel else { return }
-        guard showsStop else {
-            panel.ignoresMouseEvents = true
-            return
-        }
-        panel.ignoresMouseEvents = !CaretBubbleView.stopButtonFrame(in: panel.frame).contains(mouseLocation())
+        let hovered = showsStop && CaretBubbleView.stopButtonFrame(in: panel.frame).contains(mouseLocation())
+        panel.ignoresMouseEvents = !hovered
+        guard hovered != isStopHovered else { return }
+        isStopHovered = hovered
+        if let content { render(content) }
+    }
+
+    /// Whether the pointer is over the stop button, which shows a microphone
+    /// until it is.
+    private(set) var isStopHovered = false
+
+    private func render(_ content: BubbleContent) {
+        hosting?.rootView = CaretBubbleView(content: content, showsStop: showsStop,
+                                            isHovered: isStopHovered, onStop: onStop)
     }
 
     /// Pointer moves bound for other applications while the bubble lets
@@ -247,6 +256,9 @@ final class CaretBubbleController {
     private func stopFollowingMouse() {
         mouseMonitors.forEach(NSEvent.removeMonitor)
         mouseMonitors.removeAll()
+        // Nothing follows the pointer from here, so the next button starts as
+        // a microphone rather than as whatever this one was left as.
+        isStopHovered = false
     }
 
     /// Wide before tall: the bubble grows along the line the words are

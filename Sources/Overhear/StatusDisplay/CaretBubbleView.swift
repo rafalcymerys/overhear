@@ -6,10 +6,16 @@ import SwiftUI
 struct CaretBubbleView: View {
     let content: BubbleContent
     let showsStop: Bool
+    /// Whether the pointer is over the button, which turns its microphone
+    /// into a stop square. Told by the controller, which follows the pointer
+    /// anyway to let the button's click through: a panel that never becomes
+    /// active cannot count on SwiftUI's own hover.
+    var isHovered = false
     let onStop: () -> Void
 
     private static let inset: CGFloat = 4
     private static let buttonSize: CGFloat = 20
+    private static let glyphSize: CGFloat = 15
 
     /// Where the stop button sits in a bubble with this frame, in the same
     /// coordinates: its top-left corner, inset — and a little larger than it
@@ -106,9 +112,8 @@ struct CaretBubbleView: View {
                 // drawing one in while it is transcribed.
                 LiveMark(state: mark, size: Self.buttonSize, ringReach: Self.ringReach)
             }
-            Image(systemName: "stop.fill")
-                .font(.system(size: 9))
-                .foregroundColor(buttonMark == nil ? .black : .white)
+            MicStopGlyph(isStop: isHovered, size: Self.glyphSize,
+                         color: buttonMark == nil ? .black : .white)
         }
         .frame(width: Self.buttonSize, height: Self.buttonSize)
     }

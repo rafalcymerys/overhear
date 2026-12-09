@@ -27,6 +27,32 @@ final class CaretBubbleOverlayTests: OverhearTestCase {
         XCTAssertEqual(bubble.panel?.ignoresMouseEvents, false, "the stop button must take its click")
     }
 
+    /// The button is a microphone until the pointer comes onto it, and a stop
+    /// square while it is there.
+    func testTurnsIntoStopUnderThePointer() throws {
+        let appState = AppState()
+        var mouse = NSPoint.zero
+        let bubble = makeBubble(appState, caretLocation: { .at(self.caretAtMiddle()) },
+                                focus: FakeFocus(), showOverlay: true, mouse: { mouse })
+
+        appState.status = .ready
+        XCTAssertFalse(bubble.isStopHovered)
+
+        let frame = try XCTUnwrap(bubble.panel?.frame)
+        mouse = CaretBubbleView.stopButtonFrame(in: frame).center
+        appState.status = .ready
+        XCTAssertTrue(bubble.isStopHovered)
+
+        mouse = .zero
+        appState.status = .listening
+        XCTAssertFalse(bubble.isStopHovered)
+
+        mouse = CaretBubbleView.stopButtonFrame(in: frame).center
+        appState.status = .ready
+        appState.status = .idle
+        XCTAssertFalse(bubble.isStopHovered, "a bubble taken down forgets the pointer")
+    }
+
     /// The button stays through the utterance, so it can be clicked at any
     /// point of one — and the words beside it stay click-through.
     func testKeepsTheButtonThroughAnUtterance() throws {

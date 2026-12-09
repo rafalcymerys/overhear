@@ -267,19 +267,23 @@ Assert: **Last Transcriptions** is empty.
 Assert: a small bubble with a stop button appears just below the caret — the
 same bubble the live preview draws in — `Specs/LivePreview.md`.
 Assert: nothing appears in the top-right corner of the screen.
-Assert: speaking turns the stop button itself orange, its square white, and
+Assert: the button shows a microphone; moving the pointer onto it turns the
+microphone into a stop square — its body shrinking into the square as its
+cradle and stand draw away — and moving the pointer off turns it back.
+Assert: speaking turns the stop button itself orange, its glyph white, and
 sends a ring out from it the way the menu bar's dot does — no separate mark
 and no label; the button stays where it was, and the bubble the same size.
 Assert: once the preview has words, they appear after the button — same
 height, the button where it was — so the bubble widens rather than moves.
 Assert: after the pause, while the sentence is transcribed, the button's ring
 draws inward instead, as the menu bar's does.
-Assert: between sentences the button is grey with a black square, and still.
+Assert: between sentences the button is grey with a black microphone, and
+still.
 Assert: with **Preview text while speaking** off, it stays on the pulsing
 button alone while speaking, and after the pause the button draws its ring
 inward with no words beside it.
 Assert: once the text is inserted, it returns to the stop button.
-Assert: the cancel word turns the stop button red, square still white, and
+Assert: the cancel word turns the stop button red, with a white square, and
 shakes it side to side for about a second — no "Cancelled" label — in a bubble
 a little wider than the button so the shake has room; then it is the grey stop
 button again.
